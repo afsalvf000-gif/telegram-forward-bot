@@ -1,0 +1,73 @@
+import telebot
+import time
+import threading
+
+BOT_TOKEN = "8408307448:AAHxNzN6RohqqHWDSsP0i4lifOBwpj-D0Yc"
+bot = telebot.TeleBot(BOT_TOKEN)
+
+SOURCE_CHAT_ID = 7544899269
+
+MESSAGE_IDS = [
+    4100077,4100075,4100073,4100071,
+    4100069,4100067,4100065,4100063,4100061
+]
+
+TARGET_CHANNELS = [
+    -1002307923698,
+    -1002738151866,
+    -1002330208229,
+    -1002583103466,
+    -1002391657522,
+    -1002306956966,
+    -1002465666324,
+    -1003445716234
+]
+
+is_running = False
+
+def loop_forward(msg_chat_id):
+    global is_running
+
+    while is_running:
+        for mid in MESSAGE_IDS:
+            if not is_running:
+                break
+
+            for channel in TARGET_CHANNELS:
+                try:
+                    bot.copy_message(
+                        chat_id=channel,
+                        from_chat_id=SOURCE_CHAT_ID,
+                        message_id=mid,
+                        protect_content=False
+                    )
+                except Exception as e:
+                    bot.send_message(msg_chat_id, f"❌ Error sending {mid} → {channel}: {e}")
+
+            bot.send_message(msg_chat_id, f"✅ Sent message {mid} to all channels")
+            bot.send_message(msg_chat_id, "⏳ Waiting 1 hour...")
+            time.sleep(3600)
+
+        bot.send_message(msg_chat_id, "🔁 Restarting from Message 1...")
+
+@bot.message_handler(commands=["startforward"])
+def start_forward(msg):
+    global is_running
+
+    if is_running:
+        bot.reply_to(msg, "⚠️ Already running!")
+        return
+
+    bot.reply_to(msg, "▶️ Started forwarding loop...")
+    is_running = True
+
+    thread = threading.Thread(target=loop_forward, args=(msg.chat.id,))
+    thread.start()
+
+@bot.message_handler(commands=["stopforward"])
+def stop_forward(msg):
+    global is_running
+    is_running = False
+    bot.reply_to(msg, "⛔ Stopped forwarding loop.")
+
+bot.polling()
